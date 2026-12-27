@@ -36,7 +36,7 @@ run = ["uv run ruff check", "uv run ruff format --check", "uv run mypy"]
 
 [tasks."lint:typescript"]
 depends = ["build"]
-run = ["pnpm biome check", "pnpm --filter casbin-query exec tsc", "pnpm --filter blog-web build"]
+run = ["pnpm biome check", "pnpm --filter casbin-query exec tsc", "pnpm --filter example-web build"]
 
 [tasks.format]
 description = "Fix style"
@@ -52,12 +52,12 @@ env = { CASBIN_QUERY_WRITE_CASES = "1" }
 run = "uv run pytest packages/python/tests/test_conditions.py"
 
 [tasks.example]
-description = "Start the blog: http://localhost:5173"
+description = "Start the example: http://localhost:5173"
 depends = ["example:*"]
 
 [tasks."example:api"]
-run = "uv run fastapi dev examples/blog-api/main.py"
+run = "uv run fastapi dev example/api/main.py"
 
 [tasks."example:web"]
 depends = ["build"]
-run = "pnpm --filter blog-web dev"
+run = "pnpm --filter example-web dev"

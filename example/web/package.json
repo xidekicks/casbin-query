@@ -1,5 +1,5 @@
 {
-  "name": "blog-web",
+  "name": "example-web",
   "private": true,
   "type": "module",
   "scripts": {

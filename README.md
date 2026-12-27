@@ -22,7 +22,7 @@ And in React, for each of them:
 |---|---|
 | [packages/python](packages/python) | SQLAlchemy filters and a FastAPI helper. **Start here.** |
 | [packages/typescript](packages/typescript) | React components for the same policy |
-| [examples/blog-api](examples/blog-api), [blog-web](examples/blog-web) | A small app that uses both |
+| [example](example) | A small app that uses both |
 
 > **Status: alpha.** Not on PyPI or npm yet.
 

@@ -14,7 +14,7 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "blog-api",
+    "example-api",
     "casbin-query",
 ]
 
@@ -144,9 +144,9 @@ wheels = [
 ]
 
 [[package]]
-name = "blog-api"
+name = "example-api"
 version = "0.0.0"
-source = { virtual = "examples/blog-api" }
+source = { virtual = "example/api" }
 dependencies = [
     { name = "casbin-query", extra = ["fastapi"] },
     { name = "fastapi", extra = ["standard"] },

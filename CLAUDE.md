@@ -12,11 +12,11 @@ that raises.
 
 ## Layout
 
-One folder is one package, and packages are never nested.
+One folder is one package.
 
 - `packages/python`: the PyPI package `casbin-query`.
 - `packages/typescript`: the npm package `casbin-query`. `src/evaluate.ts` mirrors `_evaluate.py`.
-- `examples/blog-api`, `examples/blog-web`: apps that show how to use both.
+- `example/api`, `example/web`: the one app that shows how to use both. Extend it, do not add another.
 - `apps/`: only for things we deploy, such as a documentation site.
 
 A framework is a module inside its language, so both sides read the same: `casbin_query.fastapi` in

@@ -128,7 +128,7 @@ def list_posts(db: Database, readable: Readable):
     return db.scalars(select(Post).where(readable)).all()
 ```
 
-See the [blog example](https://github.com/xidekicks/casbin-query/tree/HEAD/examples/blog-api) for a complete app. To guard whole routes,
+See the [example](https://github.com/xidekicks/casbin-query/tree/HEAD/example) for a complete app. To guard whole routes,
 use [fastapi-authz](https://github.com/pycasbin/fastapi-authz) or
 [casbin-fastapi-decorator](https://pypi.org/project/casbin-fastapi-decorator/) next to this.
 

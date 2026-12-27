@@ -1,5 +1,5 @@
 [tool.uv.workspace]
-members = ["packages/python", "examples/blog-api"]
+members = ["packages/python", "example/api"]
 
 [dependency-groups]
 dev = [
@@ -14,7 +14,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["packages/python/tests", "examples"]
+testpaths = ["packages/python/tests", "example/api"]
 filterwarnings = ["error::sqlalchemy.exc.SAWarning"]
 
 [tool.ruff]
