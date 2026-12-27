@@ -4,9 +4,8 @@ from dataclasses import dataclass
 from typing import Annotated, Any
 
 import casbin
-from casbin_query import batch_enforce
 from casbin_query.fastapi import get_filter_for_current_user
-from casbin_query.sqlalchemy import validate_policy
+from casbin_query.sqlalchemy import get_conditions_for_user, validate_policy
 from fastapi import Depends, FastAPI, Header, HTTPException
 from sqlalchemy import ColumnElement, create_engine, func, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
@@ -58,6 +57,7 @@ def make_enforcer() -> casbin.Enforcer:
     enforcer.add_policy("member", "r.obj.status == 'published'", "read", "allow")
     enforcer.add_policy("member", "r.obj.author_id == r.sub.id", "read", "allow")
     enforcer.add_policy("member", "r.obj.author_id == r.sub.id", "update", "allow")
+    enforcer.add_policy("member", "True", "create", "allow")
     enforcer.add_policy("member", "r.obj.status == 'archived'", "read", "deny")
     enforcer.add_role_for_user("ann", "member")
     enforcer.add_role_for_user("bob", "member")
@@ -104,20 +104,17 @@ Readable = Annotated[
 ]
 
 
+@app.get("/me/conditions")
+def get_my_conditions(user: CurrentUser) -> dict[str, dict[str, Any]]:
+    return get_conditions_for_user(enforcer, user, [Post], ["create", "update"])
+
+
 @app.get("/posts")
-def list_posts(
-    db: Database, user: CurrentUser, readable: Readable, page: int = 1
-) -> dict[str, Any]:
+def list_posts(db: Database, readable: Readable, page: int = 1) -> dict[str, Any]:
     query = select(Post).where(readable)
-    posts = db.scalars(query.order_by(Post.id).limit(20).offset(20 * (page - 1))).all()
-    editable = batch_enforce(enforcer, user, posts, "update")
-    return {
-        "total": db.scalar(select(func.count()).select_from(query.subquery())),
-        "posts": [
-            {"id": post.id, "title": post.title, "can_edit": can_edit}
-            for post, can_edit in zip(posts, editable)
-        ],
-    }
+    posts = db.scalars(query.order_by(Post.id).limit(20).offset(20 * (page - 1)))
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    return {"total": total, "posts": [describe(post) for post in posts]}
 
 
 @app.get("/posts/{post_id}")
@@ -125,4 +122,13 @@ def get_post(post_id: int, db: Database, readable: Readable) -> dict[str, Any]:
     post = db.scalar(select(Post).where(Post.id == post_id, readable))
     if post is None:
         raise HTTPException(404)
-    return {"id": post.id, "title": post.title}
+    return describe(post)
+
+
+def describe(post: Post) -> dict[str, Any]:
+    return {
+        "id": post.id,
+        "title": post.title,
+        "author_id": post.author_id,
+        "status": post.status,
+    }

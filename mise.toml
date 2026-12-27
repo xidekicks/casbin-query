@@ -1,26 +1,63 @@
 [tools]
+node = "24"
+pnpm = "12"
 uv = "0.11"
 
 [tasks.install]
 description = "Install every package and example"
+depends = ["install:*"]
+
+[tasks."install:python"]
 run = "uv sync --all-packages --all-extras"
 
-[tasks.test]
-description = "Run all tests"
-run = "uv run pytest"
-
-[tasks.lint]
-description = "Check style, names and types"
-run = ["uv run ruff check", "uv run ruff format --check", "uv run mypy"]
-
-[tasks.format]
-description = "Fix style"
-run = ["uv run ruff check --fix", "uv run ruff format"]
+[tasks."install:typescript"]
+run = "pnpm install"
 
 [tasks.check]
 description = "Everything that must pass before a push"
 depends = ["lint", "test"]
 
+[tasks.test]
+description = "Run all tests"
+depends = ["test:*"]
+
+[tasks."test:python"]
+run = "uv run pytest"
+
+[tasks."test:typescript"]
+run = "pnpm --filter casbin-query test"
+
+[tasks.lint]
+description = "Check style, names and types"
+depends = ["lint:*"]
+
+[tasks."lint:python"]
+run = ["uv run ruff check", "uv run ruff format --check", "uv run mypy"]
+
+[tasks."lint:typescript"]
+depends = ["build"]
+run = ["pnpm biome check", "pnpm --filter casbin-query exec tsc", "pnpm --filter blog-web build"]
+
+[tasks.format]
+description = "Fix style"
+run = ["uv run ruff check --fix", "uv run ruff format", "pnpm biome check --write"]
+
+[tasks.build]
+description = "Build the npm package"
+run = "pnpm --filter casbin-query build"
+
+[tasks.cases]
+description = "Write the answers that the TypeScript tests compare with"
+env = { CASBIN_QUERY_WRITE_CASES = "1" }
+run = "uv run pytest packages/python/tests/test_conditions.py"
+
 [tasks.example]
-description = "Start the blog API"
+description = "Start the blog: http://localhost:5173"
+depends = ["example:*"]
+
+[tasks."example:api"]
 run = "uv run fastapi dev examples/blog-api/main.py"
+
+[tasks."example:web"]
+depends = ["build"]
+run = "pnpm --filter blog-web dev"

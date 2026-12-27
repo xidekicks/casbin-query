@@ -14,4 +14,5 @@ Then ask as Ann (1), Bob (2) or a guest (3):
 
 ```sh
 curl -H 'X-User: 1' localhost:8000/posts
+curl -H 'X-User: 1' localhost:8000/me/conditions
 ```

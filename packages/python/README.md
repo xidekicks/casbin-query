@@ -56,6 +56,7 @@ The names follow PyCasbin, and every function takes its arguments in the order o
 |---|---|
 | `casbin_query.sqlalchemy.get_filter_for_user` | The `WHERE` condition for the rows a user may access |
 | `casbin_query.sqlalchemy.validate_policy` | Checks every rule against your models, for example at startup |
+| `casbin_query.sqlalchemy.get_conditions_for_user` | What a user may do, as JSON for the browser |
 | `casbin_query.batch_enforce` | Checks many loaded objects at once |
 | `casbin_query.fastapi.get_filter_for_current_user` | The filter as a FastAPI dependency |
 
@@ -91,6 +92,16 @@ batch_enforce(enforcer, user, posts, "update")  # [True, False, True]
 
 This reads the policy once for the whole list. `enforcer.batch_enforce` evaluates it again for each
 object.
+
+### Buttons in React
+
+```python
+get_conditions_for_user(enforcer, user, [Post, Comment], ["create", "update"])
+```
+
+Send the result to the browser, where the
+[npm package](https://github.com/xidekicks/casbin-query/tree/HEAD/packages/typescript) checks each
+object with it.
 
 ### At startup
 

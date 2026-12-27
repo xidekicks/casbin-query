@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__all__ = ["get_filter_for_user", "validate_policy"]
+__all__ = ["get_conditions_for_user", "get_filter_for_user", "validate_policy"]
 
 from typing import Any
 
@@ -12,6 +12,7 @@ from sqlalchemy.orm.util import AliasedClass
 
 from .._policy import find_allowed_rows
 from .._row import RowValue
+from .._serialize import serialize
 from .._validate import check_every_rule
 from ._render import render
 from ._rows import ColumnValue, RelatedRow
@@ -38,6 +39,32 @@ def get_filter_for_user(enforcer: Any, *request: Any) -> ColumnElement[bool]:
     return render(find_allowed_rows(enforcer, request, position, _make_row(target)), target)
 
 
+def get_conditions_for_user(enforcer: Any, *request: Any) -> dict[str, dict[str, Any]]:
+    """Return what a user may do as JSON, for the npm package ``casbin-query`` in the browser.
+
+    Takes the arguments of ``enforcer.enforce`` with a list of mapped classes in the place of the
+    object, and a list of actions::
+
+        get_conditions_for_user(enforcer, user, [Post, Comment], ["read", "update"])
+
+    The result holds the conditions of this user only. Use it to show or hide buttons. The server
+    still has to check every request.
+    """
+    lists = [index for index, value in enumerate(request) if isinstance(value, (list, tuple))]
+    if len(lists) != 2 or not all(map(_has_name, request[lists[0]])):
+        raise TypeError("pass a list of mapped classes and a list of actions")
+    position, action_position = lists
+    conditions: dict[str, dict[str, Any]] = {}
+    for target in request[position]:
+        name, row = _name_row(target)
+        for action in request[action_position]:
+            single = [*request]
+            single[position], single[action_position] = target, action
+            allowed = find_allowed_rows(enforcer, single, position, row)
+            conditions.setdefault(name, {})[action] = serialize(allowed)
+    return conditions
+
+
 def validate_policy(enforcer: Any, *targets: Any, object_name: str = "obj") -> None:
     """Check every rule of a policy, for example when the application starts.
 
@@ -56,6 +83,16 @@ def _is_target(value: Any) -> bool:
 
 def _is_mapped_class(value: Any) -> bool:
     return isinstance(value, (type, AliasedClass)) and inspect(value, raiseerr=False) is not None
+
+
+def _has_name(target: Any) -> bool:
+    return isinstance(target, QueryableAttribute) or _is_mapped_class(target)
+
+
+def _name_row(target: Any) -> tuple[str, RowValue]:
+    if isinstance(target, QueryableAttribute):
+        return target.class_.__name__, ColumnValue(target, (target.key,))
+    return inspect(target).mapper.class_.__name__, RelatedRow(target)
 
 
 def _make_row(target: Any) -> RowValue:

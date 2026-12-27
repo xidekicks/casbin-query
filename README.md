@@ -1,6 +1,6 @@
 # casbin-query
 
-**Turn Casbin policies into SQLAlchemy filters. List only the rows a user can access.**
+**One Casbin policy for your lists and your buttons.**
 
 Casbin tells you if a user can read a row. This tells you *which* rows they can read.
 
@@ -10,12 +10,21 @@ enforcer.enforce(user, post, "read")  # may this user read this post?
 select(Post).where(get_filter_for_user(enforcer, user, Post, "read"))  # which posts?
 ```
 
+And in React, for each of them:
+
+```tsx
+<Can I="update" a="Post" this={post}>
+  <EditButton />
+</Can>
+```
+
 | | |
 |---|---|
-| [packages/python](packages/python) | The Python package: SQLAlchemy filters and a FastAPI helper. **Start here.** |
-| [examples/blog-api](examples/blog-api) | A small FastAPI app that uses it |
+| [packages/python](packages/python) | SQLAlchemy filters and a FastAPI helper. **Start here.** |
+| [packages/typescript](packages/typescript) | React components for the same policy |
+| [examples/blog-api](examples/blog-api), [blog-web](examples/blog-web) | A small app that uses both |
 
-> **Status: alpha.** Not on PyPI yet. A TypeScript package with React components is planned.
+> **Status: alpha.** Not on PyPI or npm yet.
 
 ## Develop
 
@@ -28,8 +37,8 @@ mise run check
 mise run example
 ```
 
-`mise tasks` lists them all. They are short [uv](https://docs.astral.sh/uv/) commands in
-[mise.toml](mise.toml), so you can also run them by hand without mise.
+`mise tasks` lists them all. They are short [uv](https://docs.astral.sh/uv/) and
+[pnpm](https://pnpm.io) commands in [mise.toml](mise.toml), so you can also run them by hand.
 
 ## License
 
