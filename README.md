@@ -12,8 +12,8 @@ select(Post).where(get_filter_for_user(enforcer, user, Post, "read"))  # which p
 
 | | |
 |---|---|
-| [python/](python/) | The Python package: SQLAlchemy filters and a FastAPI helper. **Start here.** |
-| [examples/blog/](examples/blog/) | A small app that uses it |
+| [packages/python](packages/python) | The Python package: SQLAlchemy filters and a FastAPI helper. **Start here.** |
+| [examples/blog-api](examples/blog-api) | A small FastAPI app that uses it |
 
 > **Status: alpha.** Not on PyPI yet. A TypeScript package with React components is planned.
 

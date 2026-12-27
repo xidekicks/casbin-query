@@ -1,5 +1,5 @@
 [tool.uv.workspace]
-members = ["python", "examples/blog/api"]
+members = ["packages/python", "examples/blog-api"]
 
 [dependency-groups]
 dev = [
@@ -14,7 +14,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["python/tests", "examples"]
+testpaths = ["packages/python/tests", "examples"]
 filterwarnings = ["error::sqlalchemy.exc.SAWarning"]
 
 [tool.ruff]
@@ -27,7 +27,7 @@ ignore = ["B008", "B905", "SIM102", "SIM118", "UP007", "UP045"]
 [tool.mypy]
 strict = true
 warn_return_any = false
-files = ["python/src"]
+files = ["packages/python/src"]
 
 [[tool.mypy.overrides]]
 module = "casbin.*"

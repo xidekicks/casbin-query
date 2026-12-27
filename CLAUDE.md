@@ -12,14 +12,17 @@ that raises.
 
 ## Layout
 
-One folder per language. A framework is a module inside it, so both sides read the same:
-`casbin_query.fastapi` in Python, `casbin-query/react` in TypeScript.
+One folder is one package, and packages are never nested.
 
-- `python/`: the PyPI package.
-- `typescript/`: the npm package, once it exists. React first.
-- `examples/<app>/api` and `examples/<app>/web`: apps that show how to use both.
+- `packages/python`: the PyPI package `casbin-query`.
+- `packages/typescript`: the npm package `casbin-query`, once it exists. React first.
+- `examples/blog-api`, `examples/blog-web`: apps that show how to use both.
+- `apps/`: only for things we deploy, such as a documentation site.
 
-Inside `python/src/casbin_query/`:
+A framework is a module inside its language, so both sides read the same: `casbin_query.fastapi` in
+Python, `casbin-query/react` in TypeScript.
+
+Inside `packages/python/src/casbin_query/`:
 
 - `_expression.py`: `Condition`, `And`, `Or`. `negate` flips operators, so there is no `Not`.
 - `_evaluate.py`: answers an expression for one Python object: yes, no, or unknown.
@@ -60,6 +63,11 @@ A new ORM is a new folder like `sqlalchemy/`. The rest should not need to change
 - **Subqueries use `correlate(None)`**, so they still work when the caller joins the same table.
 - **Values are checked against the column type** (`_column_types.py`), because databases equate `'5'`
   with `5`, and drivers round `1.5` for an integer column.
+- **One repository for both languages**, because the server and the browser must read the same rules the
+  same way, and one pull request can change and test both.
+- **Turborepo comes with the TypeScript package, not before.** Then `packages/python` gets a small
+  `package.json` with `"test": "uv run pytest"`, as in E2B's repository. Turborepo's own support for uv
+  is still experimental.
 - `casbin` (1.x) and `pycasbin` (2.x) install the same module. The code must work with both.
 
 ## Work on it
@@ -70,19 +78,19 @@ This is a uv workspace. Dependencies are in the `pyproject.toml` files, versions
 uv sync --all-packages --all-extras
 uv run pytest                   # SQLite
 CASBIN_QUERY_POSTGRES_URL=postgresql+psycopg://user:password@localhost/scratch uv run pytest
-CASBIN_QUERY_ROUNDS=1000 uv run pytest python/tests/test_same_answer.py
+CASBIN_QUERY_ROUNDS=1000 uv run pytest packages/python/tests/test_same_answer.py
 uv run ruff check && uv run ruff format && uv run mypy
 uv add --package casbin-query some-library
 ```
 
 The PostgreSQL tests drop and create their tables. Use an empty database.
 
-Every new condition needs an entry in `CONDITIONS` in `python/tests/test_same_answer.py`, which compares it
-with Casbin. Cases where SQL and Python disagree go in `python/tests/test_edges.py`.
+Every new condition needs an entry in `CONDITIONS` in `packages/python/tests/test_same_answer.py`, which compares it
+with Casbin. Cases where SQL and Python disagree go in `packages/python/tests/test_edges.py`.
 
 ## Next
 
 1. 0.1: publish on PyPI. First check Apache's trademark policy for the name.
-2. 0.2: Django ORM (a prototype took about 40 lines), and `typescript/` with React
+2. 0.2: Django ORM (a prototype took about 40 lines), and `packages/typescript` with React
    components fed by the same expression.
 3. Later: MySQL (needs an answer for collations), `keyMatch2`, comparing two columns.

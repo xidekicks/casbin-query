@@ -146,7 +146,7 @@ wheels = [
 [[package]]
 name = "blog-api"
 version = "0.0.0"
-source = { virtual = "examples/blog/api" }
+source = { virtual = "examples/blog-api" }
 dependencies = [
     { name = "casbin-query", extra = ["fastapi"] },
     { name = "fastapi", extra = ["standard"] },
@@ -154,7 +154,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "casbin-query", extras = ["fastapi"], editable = "python" },
+    { name = "casbin-query", extras = ["fastapi"], editable = "packages/python" },
     { name = "fastapi", extras = ["standard"] },
 ]
 
@@ -191,7 +191,7 @@ wheels = [
 [[package]]
 name = "casbin-query"
 version = "0.1.0.dev0"
-source = { editable = "python" }
+source = { editable = "packages/python" }
 dependencies = [
     { name = "pycasbin" },
 ]

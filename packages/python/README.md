@@ -43,7 +43,7 @@ WHERE (post.author_id = 7
 ## Install
 
 ```sh
-uv add "casbin-query[sqlalchemy] @ git+https://github.com/xidekicks/casbin-query#subdirectory=python"
+uv add "casbin-query[sqlalchemy] @ git+https://github.com/xidekicks/casbin-query#subdirectory=packages/python"
 ```
 
 It works with `pip install` too. Use `casbin-query[fastapi]` for the FastAPI helper. Python 3.11 or later.
@@ -117,7 +117,7 @@ def list_posts(db: Database, readable: Readable):
     return db.scalars(select(Post).where(readable)).all()
 ```
 
-See the [blog example](https://github.com/xidekicks/casbin-query/tree/main/examples/blog) for a complete app. To guard whole routes,
+See the [blog example](https://github.com/xidekicks/casbin-query/tree/HEAD/examples/blog-api) for a complete app. To guard whole routes,
 use [fastapi-authz](https://github.com/pycasbin/fastapi-authz) or
 [casbin-fastapi-decorator](https://pypi.org/project/casbin-fastapi-decorator/) next to this.
 
