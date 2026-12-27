@@ -35,7 +35,7 @@ _TESTS_THAT_NEED_A_VALUE: dict[str, Test] = {
 }
 
 
-class _MissingObject(Exception):
+class _MissingObjectError(Exception):
     pass
 
 
@@ -44,9 +44,9 @@ def evaluate(expression: Expression, obj: Any) -> Answer:
         case bool():
             return expression
         case And(parts):
-            return _strongest((False, None, True), (evaluate(part, obj) for part in parts))
+            return _pick_first((False, None, True), (evaluate(part, obj) for part in parts))
         case Or(parts):
-            return _strongest((True, None, False), (evaluate(part, obj) for part in parts))
+            return _pick_first((True, None, False), (evaluate(part, obj) for part in parts))
         case Condition():
             return _evaluate_condition(expression, obj)
 
@@ -60,15 +60,15 @@ def read_attribute(owner: Any, name: str) -> Any:
         raise
 
 
-def _strongest(by_strength: tuple[Answer, ...], answers: Iterable[Answer]) -> Answer:
+def _pick_first(in_order: tuple[Answer, ...], answers: Iterable[Answer]) -> Answer:
     given = set(answers)
-    return next(answer for answer in by_strength if answer in given)
+    return next(answer for answer in in_order if answer in given)
 
 
 def _evaluate_condition(condition: Condition, obj: Any) -> Answer:
     try:
-        value = _follow(condition.path, obj)
-    except _MissingObject:
+        value = _read_path(condition.path, obj)
+    except _MissingObjectError:
         return None
     if condition.operator in _TESTS_THAT_ACCEPT_NONE:
         return bool(_TESTS_THAT_ACCEPT_NONE[condition.operator](value, condition.value))
@@ -77,9 +77,9 @@ def _evaluate_condition(condition: Condition, obj: Any) -> Answer:
     return bool(_TESTS_THAT_NEED_A_VALUE[condition.operator](value, condition.value))
 
 
-def _follow(path: Path, value: Any) -> Any:
+def _read_path(path: Path, value: Any) -> Any:
     for name in path:
         if value is None:
-            raise _MissingObject
+            raise _MissingObjectError
         value = read_attribute(value, name)
     return value

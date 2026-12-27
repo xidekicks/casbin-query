@@ -1,7 +1,6 @@
-from importlib.metadata import version
+"""Turn Casbin policies into database filters."""
+
+__all__ = ["UnsupportedPolicyError", "batch_enforce"]
 
 from ._batch import batch_enforce
-from .errors import UnsupportedPolicyError
-
-__version__ = version("casbin-query")
-__all__ = ["UnsupportedPolicyError", "batch_enforce"]
+from ._errors import UnsupportedPolicyError

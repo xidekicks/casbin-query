@@ -1,4 +1,8 @@
+"""Casbin policies as SQLAlchemy ``WHERE`` conditions."""
+
 from __future__ import annotations
+
+__all__ = ["get_filter_for_user", "validate_policy"]
 
 from typing import Any
 
@@ -6,13 +10,11 @@ from sqlalchemy import ColumnElement, inspect
 from sqlalchemy.orm import QueryableAttribute
 from sqlalchemy.orm.util import AliasedClass
 
-from .._policy import rows_allowed
+from .._policy import find_allowed_rows
 from .._row import RowValue
 from .._validate import check_every_rule
 from ._render import render
 from ._rows import ColumnValue, RelatedRow
-
-__all__ = ["get_filter_for_user", "validate_policy"]
 
 
 def get_filter_for_user(enforcer: Any, *request: Any) -> ColumnElement[bool]:
@@ -33,7 +35,7 @@ def get_filter_for_user(enforcer: Any, *request: Any) -> ColumnElement[bool]:
         raise TypeError("pass exactly one mapped class or column, in the place of the object")
     [position] = positions
     target = request[position]
-    return render(rows_allowed(enforcer, request, position, _row_of(target)), target)
+    return render(find_allowed_rows(enforcer, request, position, _make_row(target)), target)
 
 
 def validate_policy(enforcer: Any, *targets: Any, object_name: str = "obj") -> None:
@@ -45,7 +47,7 @@ def validate_policy(enforcer: Any, *targets: Any, object_name: str = "obj") -> N
     """
     if not targets or not all(map(_is_target, targets)):
         raise TypeError("pass the mapped classes or columns that the policy is about")
-    check_every_rule(enforcer, [_row_of(target) for target in targets], object_name)
+    check_every_rule(enforcer, [_make_row(target) for target in targets], object_name)
 
 
 def _is_target(value: Any) -> bool:
@@ -56,5 +58,5 @@ def _is_mapped_class(value: Any) -> bool:
     return isinstance(value, (type, AliasedClass)) and inspect(value, raiseerr=False) is not None
 
 
-def _row_of(target: Any) -> RowValue:
+def _make_row(target: Any) -> RowValue:
     return RelatedRow(target) if _is_mapped_class(target) else ColumnValue(target)

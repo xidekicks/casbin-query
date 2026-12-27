@@ -10,7 +10,7 @@ from uuid import UUID
 
 from sqlalchemy import types as sqltypes
 
-from ..errors import UnsupportedPolicyError
+from .._errors import UnsupportedPolicyError
 
 _NUMBERS = (int, float, Decimal)
 _CONVERSION_HOOKS = (
@@ -32,14 +32,14 @@ class ColumnType:
     is_text: ClassVar[bool] = False
     is_boolean: ClassVar[bool] = False
 
-    def values_equal_to(self, value: Any) -> list[Any]:
+    def find_equal_values(self, value: Any) -> list[Any]:
         return [value] if isinstance(value, self.python_type) else []
 
-    def values_written_as(self, text: str) -> list[Any]:
+    def parse_text(self, text: str) -> list[Any]:
         raise UnsupportedPolicyError(f"{self.column} cannot be looked up as text")
 
-    def boundary(self, operator: str, value: Any) -> tuple[str, Any]:
-        match self.values_equal_to(value):
+    def find_boundary(self, operator: str, value: Any) -> tuple[str, Any]:
+        match self.find_equal_values(value):
             case [boundary]:
                 return operator, boundary
         raise UnsupportedPolicyError(f"{self.column} cannot be ordered against {value!r}")
@@ -48,7 +48,7 @@ class ColumnType:
 class TextType(ColumnType):
     is_text = True
 
-    def values_written_as(self, text: str) -> list[Any]:
+    def parse_text(self, text: str) -> list[Any]:
         return [text]
 
 
@@ -57,12 +57,12 @@ class OrderedType(ColumnType):
 
 
 class DateType(OrderedType):
-    def values_equal_to(self, value: Any) -> list[Any]:
-        return [] if isinstance(value, datetime.datetime) else super().values_equal_to(value)
+    def find_equal_values(self, value: Any) -> list[Any]:
+        return [] if isinstance(value, datetime.datetime) else super().find_equal_values(value)
 
 
 class NumberType(OrderedType):
-    def values_equal_to(self, value: Any) -> list[Any]:
+    def find_equal_values(self, value: Any) -> list[Any]:
         if not isinstance(value, _NUMBERS):
             return []
         try:
@@ -73,13 +73,13 @@ class NumberType(OrderedType):
 
 
 class IntegerType(NumberType):
-    def values_written_as(self, text: str) -> list[Any]:
+    def parse_text(self, text: str) -> list[Any]:
         return _parse_exactly(int, text)
 
-    def boundary(self, operator: str, value: Any) -> tuple[str, Any]:
+    def find_boundary(self, operator: str, value: Any) -> tuple[str, Any]:
         if _is_between_integers(value):
             return (">" if operator in (">", ">=") else "<="), math.floor(value)
-        return super().boundary(operator, value)
+        return super().find_boundary(operator, value)
 
 
 class BooleanType(NumberType):
@@ -88,7 +88,7 @@ class BooleanType(NumberType):
 
 
 class UuidType(ColumnType):
-    def values_written_as(self, text: str) -> list[Any]:
+    def parse_text(self, text: str) -> list[Any]:
         return _parse_exactly(UUID, text)
 
 
@@ -96,11 +96,11 @@ class UuidType(ColumnType):
 class ChoiceType(ColumnType):
     choices: tuple[Any, ...]
 
-    def values_equal_to(self, value: Any) -> list[Any]:
+    def find_equal_values(self, value: Any) -> list[Any]:
         return [choice for choice in self.choices if choice == value][:1]
 
 
-_TYPES: dict[type, type[ColumnType]] = {
+_COLUMN_TYPES: dict[type, type[ColumnType]] = {
     bool: BooleanType,
     bytes: ColumnType,
     datetime.date: DateType,
@@ -115,7 +115,7 @@ _TYPES: dict[type, type[ColumnType]] = {
 }
 
 
-def column_type_of(column: Any) -> ColumnType:
+def get_column_type(column: Any) -> ColumnType:
     name, sql_type = str(column), column.type
     if isinstance(sql_type, sqltypes.TypeDecorator):
         if _converts_values(sql_type):
@@ -123,10 +123,10 @@ def column_type_of(column: Any) -> ColumnType:
         sql_type = sql_type.impl_instance
     if isinstance(sql_type, sqltypes.Enum):
         return ChoiceType(name, object, tuple(sql_type.enum_class or sql_type.enums))
-    python_type = _python_type_of(sql_type)
-    if python_type not in _TYPES:
+    python_type = _get_python_type(sql_type)
+    if python_type not in _COLUMN_TYPES:
         raise UnsupportedPolicyError(f"{name} has the type {sql_type!r}")
-    return _TYPES[python_type](name, python_type)
+    return _COLUMN_TYPES[python_type](name, python_type)
 
 
 def _converts_values(decorator: sqltypes.TypeDecorator[Any]) -> bool:
@@ -136,7 +136,7 @@ def _converts_values(decorator: sqltypes.TypeDecorator[Any]) -> bool:
     )
 
 
-def _python_type_of(sql_type: Any) -> type | None:
+def _get_python_type(sql_type: Any) -> type | None:
     try:
         return sql_type.python_type
     except NotImplementedError:

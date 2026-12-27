@@ -9,31 +9,31 @@ from typing import Any, TypeAlias
 import casbin
 from casbin import util
 
+from ._errors import UnsupportedPolicyError
 from ._expression import Expression, all_of, any_of, negate
 from ._matcher import MatcherEvaluator, parse
 from ._row import RowValue
-from .errors import UnsupportedPolicyError
 
 Matches: TypeAlias = list[tuple[str, Expression]]
 
 
-def _matching(matches: Matches, effect: str) -> Expression:
+def _combine_conditions(matches: Matches, effect: str) -> Expression:
     return any_of(*(condition for found, condition in matches if found == effect))
 
 
 def _allow_override(matches: Matches) -> Expression:
-    return _matching(matches, "allow")
+    return _combine_conditions(matches, "allow")
 
 
 def _deny_override(matches: Matches) -> Expression:
-    return negate(_matching(matches, "deny"))
+    return negate(_combine_conditions(matches, "deny"))
 
 
 def _allow_and_deny(matches: Matches) -> Expression:
     return all_of(_allow_override(matches), _deny_override(matches))
 
 
-def _first_match_decides(matches: Matches) -> Expression:
+def _use_first_match(matches: Matches) -> Expression:
     decision: Expression = False
     for effect, condition in reversed(matches):
         if effect == "allow":
@@ -47,8 +47,8 @@ _EFFECTS: dict[str, Callable[[Matches], Expression]] = {
     "some(where(p_eft==allow))": _allow_override,
     "!some(where(p_eft==deny))": _deny_override,
     "some(where(p_eft==allow))&&!some(where(p_eft==deny))": _allow_and_deny,
-    "priority(p_eft)||deny": _first_match_decides,
-    "subjectPriority(p_eft)||deny": _first_match_decides,
+    "priority(p_eft)||deny": _use_first_match,
+    "subjectPriority(p_eft)||deny": _use_first_match,
 }
 
 
@@ -66,7 +66,7 @@ class Policy:
         return bool(util.has_eval(self.matcher))
 
     @property
-    def combine(self) -> Callable[[Matches], Expression]:
+    def combine_matches(self) -> Callable[[Matches], Expression]:
         effect = self._model["e"]["e"].value
         try:
             return _EFFECTS[re.sub(r"\s", "", effect)]
@@ -87,20 +87,20 @@ class Policy:
                 functions[name] = util.generate_conditional_g_function(definition.cond_rm)
         return functions
 
-    def names_in(self, rule: Sequence[Any]) -> dict[str, Any]:
+    def bind_rule(self, rule: Sequence[Any]) -> dict[str, Any]:
         if len(rule) != len(self.rule_names):
             raise UnsupportedPolicyError(f"expected {len(self.rule_names)} values in {rule}")
         return dict(zip(self.rule_names, rule))
 
-    def match(
+    def evaluate_matcher(
         self, names: dict[str, Any], evaluator: type[MatcherEvaluator] = MatcherEvaluator
     ) -> Expression:
         found = evaluator(names, self.functions, self.role_definitions)
-        return found.truth(parse(self.matcher))
+        return found.evaluate_condition(parse(self.matcher))
 
 
 @contextmanager
-def reading(enforcer: Any) -> Iterator[Any]:
+def read_locked(enforcer: Any) -> Iterator[Any]:
     if isinstance(enforcer, casbin.SyncedEnforcer):
         with enforcer._rl:
             yield enforcer._e
@@ -108,37 +108,39 @@ def reading(enforcer: Any) -> Iterator[Any]:
         yield enforcer
 
 
-def rows_allowed(enforcer: Any, request: Sequence[Any], position: int, row: RowValue) -> Expression:
-    with reading(enforcer) as enforcer:
+def find_allowed_rows(
+    enforcer: Any, request: Sequence[Any], position: int, row: RowValue
+) -> Expression:
+    with read_locked(enforcer) as enforcer:
         if not enforcer.enabled:
             return True
         policy = Policy(enforcer)
-        requested = _name_request(policy, request)
+        requested = _bind_request(policy, request)
         requested[policy.request_names[position]] = row
-        return policy.combine(_matches(policy, requested))
+        return policy.combine_matches(_collect_matches(policy, requested))
 
 
-def _name_request(policy: Policy, request: Sequence[Any]) -> dict[str, Any]:
+def _bind_request(policy: Policy, request: Sequence[Any]) -> dict[str, Any]:
     if len(request) != len(policy.request_names):
         expected = ", ".join(name.removeprefix("r_") for name in policy.request_names)
         raise TypeError(f"the model expects ({expected}), got {len(request)} values")
     return dict(zip(policy.request_names, request))
 
 
-def _matches(policy: Policy, requested: dict[str, Any]) -> Matches:
+def _collect_matches(policy: Policy, requested: dict[str, Any]) -> Matches:
     if not policy.rules:
-        return _matches_without_rules(policy, requested)
+        return _collect_matches_without_rules(policy, requested)
     matches = []
     for rule in policy.rules:
-        values = policy.names_in(rule)
+        values = policy.bind_rule(rule)
         effect = values.get("p_eft", "allow")
         if effect in ("allow", "deny"):
-            matches.append((effect, policy.match(requested | values)))
+            matches.append((effect, policy.evaluate_matcher(requested | values)))
     return matches
 
 
-def _matches_without_rules(policy: Policy, requested: dict[str, Any]) -> Matches:
+def _collect_matches_without_rules(policy: Policy, requested: dict[str, Any]) -> Matches:
     if policy.needs_rules:
         return [("deny", True)]
     empty_rule = dict.fromkeys(policy.rule_names, "")
-    return [("allow", policy.match(requested | empty_rule))]
+    return [("allow", policy.evaluate_matcher(requested | empty_rule))]

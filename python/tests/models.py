@@ -66,7 +66,7 @@ class Post(Base):
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("post.id"))
 
     team: Mapped[Team | None] = relationship()
-    parent: Mapped[Post | None] = relationship(remote_side=[id])
+    parent: Mapped[Post | None] = relationship(remote_side="Post.id")
     shares: Mapped[list[Share]] = relationship()
     shared_ids = association_proxy("shares", "user_id")
     team_tier = association_proxy("team", "tier")

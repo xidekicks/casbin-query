@@ -9,13 +9,13 @@ class RowValue:
     def __init__(self, path: Path = ()) -> None:
         self.path = path
 
-    def attribute(self, name: str) -> RowValue:
+    def get_attribute(self, name: str) -> RowValue:
         return RowValue((*self.path, name))
 
     def compare(self, operator: str, value: Any) -> Expression:
         return Condition(self.path, operator, value)
 
-    def is_true(self) -> Expression:
+    def to_condition(self) -> Expression:
         return Condition(self.path, "truthy")
 
     def require_support_for(self, operator: str) -> None:

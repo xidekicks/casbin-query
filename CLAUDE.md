@@ -36,7 +36,10 @@ A new ORM is a new folder like `sqlalchemy/`. The rest should not need to change
 
 - **No comments.** If code needs one, rename, split a function, or write a test whose name says it.
   Reasons that code cannot show go under "Decisions" here.
-- Docstrings only on the public functions, because editors show them to users.
+- Docstrings only on public modules and functions, because editors show them to users.
+- **Names follow PEP 8**, and ruff's `N` rules check them. Beyond PEP 8: functions start with a verb,
+  and only functions that return a `bool` start with `is_`, `has_` or `needs_`. `all_of` and `any_of`
+  are named after the built-ins, and the effects (`_allow_override`) after Casbin's own terms.
 - Operators are written as they look (`"=="`, `"not in"`), and `match` replaces chains of `if`.
 
 ## Decisions

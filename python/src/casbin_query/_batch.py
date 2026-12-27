@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from ._errors import UnsupportedPolicyError
 from ._evaluate import evaluate
-from ._policy import rows_allowed
+from ._policy import find_allowed_rows
 from ._row import RowValue
-from .errors import UnsupportedPolicyError
 
 
 def batch_enforce(enforcer: Any, *request: Any) -> list[bool]:
@@ -24,7 +24,7 @@ def batch_enforce(enforcer: Any, *request: Any) -> list[bool]:
     [position] = positions
     objects = request[position]
     try:
-        allowed = rows_allowed(enforcer, request, position, RowValue())
+        allowed = find_allowed_rows(enforcer, request, position, RowValue())
     except UnsupportedPolicyError:
         before, after = request[:position], request[position + 1 :]
         return [enforcer.enforce(*before, obj, *after) for obj in objects]

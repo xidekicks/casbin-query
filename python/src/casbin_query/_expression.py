@@ -27,7 +27,7 @@ class Or:
 
 Expression: TypeAlias = bool | Condition | And | Or
 
-_NEGATIVE = {
+_NEGATIVE_OPERATORS = {
     "==": "!=",
     "<": ">=",
     "<=": ">",
@@ -37,7 +37,9 @@ _NEGATIVE = {
     "truthy": "falsy",
     "as text in": "as text not in",
 }
-_OPPOSITE = _NEGATIVE | {negative: positive for positive, negative in _NEGATIVE.items()}
+_OPPOSITE_OPERATORS = _NEGATIVE_OPERATORS | {
+    negative: positive for positive, negative in _NEGATIVE_OPERATORS.items()
+}
 
 
 def negate(expression: Expression) -> Expression:
@@ -49,7 +51,7 @@ def negate(expression: Expression) -> Expression:
         case Or(parts):
             return all_of(*map(negate, parts))
         case Condition(path, operator, value):
-            return Condition(path, _OPPOSITE[operator], value)
+            return Condition(path, _OPPOSITE_OPERATORS[operator], value)
 
 
 def all_of(*expressions: Expression) -> Expression:
@@ -90,22 +92,22 @@ def _is_mergeable_equality(part: Any) -> bool:
         isinstance(part, Condition)
         and part.operator in ("==", "in")
         and part.value is not None
-        and all(isinstance(value, Hashable) for value in _accepted_values(part))
+        and all(isinstance(value, Hashable) for value in _get_accepted_values(part))
     )
 
 
-def _accepted_values(equality: Condition) -> tuple[Any, ...]:
+def _get_accepted_values(equality: Condition) -> tuple[Any, ...]:
     return equality.value if equality.operator == "in" else (equality.value,)
 
 
 def _merge_by_path(equalities: Iterable[Condition]) -> list[Condition]:
     accepted: dict[Path, dict[Any, None]] = defaultdict(dict)
     for equality in equalities:
-        accepted[equality.path].update(dict.fromkeys(_accepted_values(equality)))
-    return [_equal_to_any(path, tuple(values)) for path, values in accepted.items() if values]
+        accepted[equality.path].update(dict.fromkeys(_get_accepted_values(equality)))
+    return [_build_equality(path, tuple(values)) for path, values in accepted.items() if values]
 
 
-def _equal_to_any(path: Path, values: tuple[Any, ...]) -> Condition:
+def _build_equality(path: Path, values: tuple[Any, ...]) -> Condition:
     if len(values) == 1:
         return Condition(path, "==", values[0])
     return Condition(path, "in", values)

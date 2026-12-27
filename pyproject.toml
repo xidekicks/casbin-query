@@ -21,7 +21,7 @@ filterwarnings = ["error::sqlalchemy.exc.SAWarning"]
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+select = ["E", "W", "F", "I", "N", "A", "B", "UP", "SIM", "RUF"]
 ignore = ["B008", "B905", "SIM102", "SIM118", "UP007", "UP045"]
 
 [tool.mypy]

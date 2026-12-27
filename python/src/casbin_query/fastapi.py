@@ -1,4 +1,8 @@
+"""A FastAPI dependency that filters lists for the current user."""
+
 from __future__ import annotations
+
+__all__ = ["get_filter_for_current_user"]
 
 from collections.abc import Callable
 from typing import Any
@@ -7,8 +11,6 @@ from fastapi import Depends
 from sqlalchemy import ColumnElement
 
 from .sqlalchemy import get_filter_for_user
-
-__all__ = ["get_filter_for_current_user"]
 
 
 def get_filter_for_current_user(

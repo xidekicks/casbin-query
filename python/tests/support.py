@@ -11,8 +11,8 @@ PRIORITY = "priority(p.eft) || deny"
 
 
 class User:
-    def __init__(self, id: int = 1, name: str = "alice", **extra: Any) -> None:
-        self.id, self.name = id, name
+    def __init__(self, user_id: int = 1, name: str = "alice", **extra: Any) -> None:
+        self.id, self.name = user_id, name
         self.__dict__.update(extra)
 
 
