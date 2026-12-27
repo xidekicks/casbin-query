@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-
 from casbin_query import UnsupportedPolicyError
 from casbin_query.sqlalchemy import validate_policy
 

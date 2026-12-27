@@ -4,24 +4,24 @@ on:
   push:
   pull_request:
   schedule:
-    - cron: "17 3 * * 1" # a new PyCasbin or SQLAlchemy may change an answer
+    - cron: "17 3 * * 1"
 
 permissions:
   contents: read
 
 jobs:
   test:
+    name: test (${{ matrix.python }}${{ matrix.replace && ' with ' }}${{ matrix.replace }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python: ["3.11", "3.12", "3.13", "3.14"]
-        extra: [""]
         include:
           - python: "3.11"
-            extra: "sqlalchemy==2.0.*"
-          - python: "3.13"
-            extra: "pycasbin==2.0.0"
+            replace: sqlalchemy==2.0.* pycasbin==2.0.0
+          - python: "3.14"
+            replace: --upgrade sqlalchemy pycasbin fastapi
     services:
       postgres:
         image: postgres:17
@@ -31,28 +31,23 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      UV_PYTHON: ${{ matrix.python }}
       CASBIN_QUERY_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
       CASBIN_QUERY_ROUNDS: "150"
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python }}
-      - run: python -m pip install --upgrade pip
-      - run: pip install -e . --group dev
-      - if: matrix.extra
-        run: pip install "${{ matrix.extra }}"
-      - run: pytest
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked --all-packages --all-extras
+      - run: uv pip install ${{ matrix.replace }}
+        if: matrix.replace
+      - run: uv run --no-sync pytest
 
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - run: python -m pip install --upgrade pip
-      - run: pip install -e . --group dev
-      - run: ruff check .
-      - run: ruff format --check .
-      - run: mypy
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked --all-packages --all-extras
+      - run: uv run --no-sync ruff check
+      - run: uv run --no-sync ruff format --check
+      - run: uv run --no-sync mypy

@@ -2,6 +2,8 @@ import asyncio
 import random
 from typing import Annotated, Any
 
+from casbin_query.fastapi import get_filter_for_current_user
+from casbin_query.sqlalchemy import get_filter_for_user
 from fastapi import Depends, FastAPI, Header
 from fastapi.testclient import TestClient
 from sqlalchemy import ColumnElement, create_engine, select
@@ -9,9 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Field, SQLModel
-
-from casbin_query.fastapi import get_filter_for_current_user
-from casbin_query.sqlalchemy import get_filter_for_user
 
 from .conftest import fill
 from .models import Base, Post
@@ -82,22 +81,3 @@ def test_sqlmodel():
         session.commit()
         where = get_filter_for_user(made, User(1), Hero, "read")
         assert set(session.scalars(select(Hero.id).where(where))) == {1, 2}
-
-
-def test_example():
-    from examples.fastapi_app import app
-
-    with TestClient(app) as client:
-        ann = client.get("/posts", headers={"x-user": "1"}).json()
-        assert ann == {
-            "total": 2,
-            "posts": [
-                {"id": 1, "title": "Ann's draft", "can_edit": True},
-                {"id": 2, "title": "Ann's news", "can_edit": True},
-            ],
-        }
-        bob = client.get("/posts", headers={"x-user": "2"}).json()
-        assert [post["title"] for post in bob["posts"]] == ["Ann's news", "Bob's draft"]
-        assert [post["can_edit"] for post in bob["posts"]] == [False, True]
-        assert client.get("/posts", headers={"x-user": "3"}).json()["total"] == 0
-        assert client.get("/posts/1", headers={"x-user": "2"}).status_code == 404

@@ -1,19 +1,12 @@
-"""The promise of this library: the filter returns what ``enforce`` allows, row by row.
-
-Every case builds a random policy, asks Casbin about every row, and compares. Rows for which
-Casbin raises, such as ``None > 4``, have no answer to compare with and are left out.
-"""
-
 from __future__ import annotations
 
 import os
 import random
 
 import pytest
-from sqlalchemy import func, select
-
 from casbin_query import batch_enforce
 from casbin_query.sqlalchemy import get_filter_for_user, validate_policy
+from sqlalchemy import func, select
 
 from .conftest import PATHS
 from .models import Post
@@ -259,10 +252,10 @@ def test_filter_matches_enforce(session, name):
 
 def test_validate_accepts_every_working_policy():
     rng = random.Random(5)
-    never_true = ("r.obj.author_id == '1'", "r.obj.score == 5.5")  # reported on purpose
+    rules_that_never_match = ("r.obj.author_id == '1'", "r.obj.score == 5.5")
     for name in MODELS.keys() - {"abac in the model"}:
         for _ in range(20):
             made, request = MODELS[name](rng)
             rules = str(made.get_policy())
-            if not any(text in rules for text in never_true):
+            if not any(text in rules for text in rules_that_never_match):
                 validate_policy(made, PATH if request[1] is PATH else Post)

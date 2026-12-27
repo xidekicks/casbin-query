@@ -1,5 +1,3 @@
-"""Cases where a careless translation would show rows it should hide."""
-
 from __future__ import annotations
 
 import datetime
@@ -7,11 +5,10 @@ import datetime
 import casbin
 import pytest
 from casbin import util
-from sqlalchemy import String, TypeDecorator, cast, select, type_coerce
-from sqlalchemy.orm import aliased
-
 from casbin_query import UnsupportedPolicyError, batch_enforce
 from casbin_query.sqlalchemy import get_filter_for_user
+from sqlalchemy import String, TypeDecorator, cast, select, type_coerce
+from sqlalchemy.orm import aliased
 
 from .models import Kind, Post, Team
 from .support import ALLOW, DENY, User, enforcer, with_rule
@@ -29,7 +26,6 @@ def every(session):
 
 
 def test_a_string_never_equals_a_number(session):
-    """PostgreSQL and SQLite would both read id = '5' as id = 5."""
     made = enforcer("r.obj.id == p.obj", [("5",)], policy="obj")
     assert not made.enforce(ALICE, session.get(Post, 5), "read")
     assert ids(session, made, ALICE, Post, "read") == set()
@@ -49,15 +45,14 @@ def test_ids_can_be_compared_as_strings(session):
     assert found == {5}
 
 
-def test_in_a_string_is_a_substring_test_and_not_a_list(session):
+def test_a_substring_test_is_not_a_list(session):
     with pytest.raises(UnsupportedPolicyError, match="not a list"):
         ids(session, with_rule("r.obj.status in 'draft,published'"), ALICE, Post, "read")
     with pytest.raises(UnsupportedPolicyError, match="one value"):
         ids(session, with_rule("'raf' in r.obj.status"), ALICE, Post, "read")
 
 
-def test_text_is_not_ordered(session):
-    """'a' < 'B' depends on the collation of the database."""
+def test_text_is_not_ordered_because_it_depends_on_the_collation(session):
     with pytest.raises(UnsupportedPolicyError, match="ordered"):
         ids(session, with_rule("r.obj.status > 'a'"), ALICE, Post, "read")
 
@@ -120,6 +115,16 @@ def test_unknown_never_grants_and_never_lifts_a_deny(session):
             assert not ids(session, made, ALICE, Post, "read") & without_team
 
 
+def test_role_lookup_accepts_names_of_different_types(session):
+    made = enforcer(
+        "g(r.sub.id, r.obj.type)",
+        policy="act",
+        roles={"g": "_, _"},
+        groups=[("g", "1", "post"), ("g", "2", "note")],
+    )
+    assert ids(session, made, ALICE, Post, "read") == set()
+
+
 def test_an_empty_policy_grants_nothing(session):
     made = enforcer("r.act == p.act && eval(p.rule)", policy="rule, act")
     assert ids(session, made, ALICE, Post, "read") == set()
@@ -157,22 +162,20 @@ def test_alias(session):
     assert found and found == ids(session, made, ALICE, Post, "read")
 
 
-def test_a_relationship_keeps_its_own_conditions(session):
-    """Post.open_team leaves out closed teams, so a filter through it must too."""
+def test_a_relationship_with_an_extra_condition_leaves_out_closed_teams(session):
     owned = set(session.scalars(select(Post.id).join(Post.team).where(Team.owner_id == 1)))
     open_and_owned = ids(session, with_rule("r.obj.open_team.owner_id == 1"), ALICE, Post, "read")
     assert open_and_owned < owned
 
 
-def test_enum(session):
+def test_an_enum_equals_its_member_and_not_its_value(session):
     notes = set(session.scalars(select(Post.id).where(Post.kind == Kind.note)))
     user = User(kind=Kind.note)
     assert ids(session, with_rule("r.obj.kind == r.sub.kind"), user, Post, "read") == notes
-    # Kind.note == "note" is False in Python, so Casbin says no as well.
     assert ids(session, with_rule("r.obj.kind == 'note'"), user, Post, "read") == set()
 
 
-def test_uuid(session):
+def test_a_uuid_does_not_equal_its_text(session):
     post = session.get(Post, 3)
     assert ids(session, with_rule("r.obj.token == r.sub.t"), User(t=post.token), Post, "read") == {
         3
@@ -182,8 +185,6 @@ def test_uuid(session):
 
 
 def test_a_type_that_converts_values_is_not_compared(session):
-    """'DOC1' would be stored and searched as 'doc1', but Python sees two different strings."""
-
     class LowerCase(TypeDecorator):
         impl = String
         cache_ok = True

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[project]
+name = "casbin-query"
+version = "0.1.0.dev0"
+description = "Turn Casbin policies into SQLAlchemy filters. List only the rows a user can access."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["pycasbin>=2.0"]
+keywords = ["casbin", "pycasbin", "sqlalchemy", "fastapi", "authorization", "rbac", "abac"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Database",
+    "Topic :: Security",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+sqlalchemy = ["sqlalchemy>=2.0"]
+fastapi = ["fastapi>=0.95", "sqlalchemy>=2.0"]
+
+[project.urls]
+Source = "https://github.com/xidekicks/casbin-query"

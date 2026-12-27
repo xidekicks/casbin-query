@@ -1,22 +1,16 @@
-"""Run with: fastapi dev examples/fastapi_app.py
-
-Then list the posts as a user, by the X-User header:  curl -H 'X-User: 1' localhost:8000/posts
-"""
-
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated, Any
 
 import casbin
+from casbin_query import batch_enforce
+from casbin_query.fastapi import get_filter_for_current_user
+from casbin_query.sqlalchemy import validate_policy
 from fastapi import Depends, FastAPI, Header, HTTPException
 from sqlalchemy import ColumnElement, create_engine, func, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
-
-from casbin_query import batch_enforce
-from casbin_query.fastapi import get_filter_for_current_user
-from casbin_query.sqlalchemy import validate_policy
 
 MODEL = """
 [request_definition]
@@ -75,7 +69,7 @@ enforcer = make_enforcer()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    validate_policy(enforcer, Post)  # a typo in a rule stops the start, not a request
+    validate_policy(enforcer, Post)
     Base.metadata.create_all(engine)
     with Session(engine) as session:
         session.add_all(
@@ -129,6 +123,6 @@ def list_posts(
 @app.get("/posts/{post_id}")
 def get_post(post_id: int, db: Database, readable: Readable) -> dict[str, Any]:
     post = db.scalar(select(Post).where(Post.id == post_id, readable))
-    if post is None:  # missing or hidden: the answer is the same, so it reveals nothing
+    if post is None:
         raise HTTPException(404)
     return {"id": post.id, "title": post.title}

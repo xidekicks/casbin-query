@@ -43,7 +43,6 @@ def enforcer(
 
 
 def with_rule(rule: str, effect: str = ALLOW) -> Any:
-    """An enforcer whose only policy is one condition on the object."""
     return enforcer(
         "r.act == p.act && eval(p.rule)", [(rule, "read")], policy="rule, act", effect=effect
     )

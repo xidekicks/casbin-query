@@ -1,55 +1,20 @@
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[project]
-name = "casbin-query"
-dynamic = ["version"]
-description = "Turn Casbin policies into SQLAlchemy filters. List only the rows a user can access."
-readme = "README.md"
-license = "Apache-2.0"
-license-files = ["LICENSE"]
-requires-python = ">=3.11"
-dependencies = ["pycasbin>=2.0"]
-keywords = ["casbin", "pycasbin", "sqlalchemy", "fastapi", "authorization", "rbac", "abac"]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Framework :: FastAPI",
-    "Intended Audience :: Developers",
-    "Programming Language :: Python :: 3",
-    "Topic :: Database",
-    "Topic :: Security",
-    "Typing :: Typed",
-]
-
-[project.optional-dependencies]
-sqlalchemy = ["sqlalchemy>=2.0"]
-fastapi = ["fastapi>=0.95", "sqlalchemy>=2.0"]
+[tool.uv.workspace]
+members = ["python", "examples/blog/api"]
 
 [dependency-groups]
 dev = [
     "aiosqlite",
-    "fastapi",
     "httpx",
     "mypy",
     "psycopg[binary]",
     "pytest",
     "ruff",
-    "sqlalchemy[asyncio]>=2.0",
+    "sqlalchemy[asyncio]",
     "sqlmodel",
 ]
 
-[project.urls]
-Source = "https://github.com/xidekicks/casbin-query"
-
-[tool.hatch.version]
-path = "src/casbin_query/__init__.py"
-
-[tool.hatch.build.targets.sdist]
-include = ["src", "tests", "examples", "README.md", "LICENSE"]
-
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["python/tests", "examples"]
 filterwarnings = ["error::sqlalchemy.exc.SAWarning"]
 
 [tool.ruff]
@@ -62,7 +27,7 @@ ignore = ["B008", "B905", "SIM102", "SIM118", "UP007", "UP045"]
 [tool.mypy]
 strict = true
 warn_return_any = false
-files = ["src"]
+files = ["python/src"]
 
 [[tool.mypy.overrides]]
 module = "casbin.*"

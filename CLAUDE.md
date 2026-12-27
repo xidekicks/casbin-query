@@ -12,16 +12,32 @@ that raises.
 
 ## Layout
 
-- `src/casbin_query/_expr.py`: the expression tree (`And`, `Or`, `Not`, `Cond`) and its three-valued
-  evaluation in Python.
-- `src/casbin_query/_planner.py`: matcher + policy + request → expression. Knows nothing about SQL.
-- `src/casbin_query/sqlalchemy.py`: which columns exist, which values compare, expression → SQL.
-- `src/casbin_query/_batch.py`: `batch_enforce`. Uses the expression on Python objects.
-- `src/casbin_query/_validate.py`: the planner without a request, visiting every branch.
-- `src/casbin_query/fastapi.py`: one dependency factory.
+One folder per language. A framework is a module inside it, so both sides read the same:
+`casbin_query.fastapi` in Python, `casbin-query/react` in TypeScript.
 
-A new ORM is a new module like `sqlalchemy.py`: a `Resource` subclass and a renderer. The planner should
-not need to change.
+- `python/`: the PyPI package.
+- `typescript/`: the npm package, once it exists. React first.
+- `examples/<app>/api` and `examples/<app>/web`: apps that show how to use both.
+
+Inside `python/src/casbin_query/`:
+
+- `_expression.py`: `Condition`, `And`, `Or`. `negate` flips operators, so there is no `Not`.
+- `_evaluate.py`: answers an expression for one Python object: yes, no, or unknown.
+- `_matcher.py`: matcher + names -> expression about the row. Knows nothing about SQL.
+- `_roles.py`: `g(...)` when one of its arguments belongs to the row.
+- `_policy.py`: reads the enforcer and combines its rules by the policy effect.
+- `_validate.py`: the matcher with every request value unknown, visiting every branch.
+- `sqlalchemy/_rows.py`: which attributes a model has. `_column_types.py`: which values compare.
+  `_render.py`: expression -> SQL.
+
+A new ORM is a new folder like `sqlalchemy/`. The rest should not need to change.
+
+## Style
+
+- **No comments.** If code needs one, rename, split a function, or write a test whose name says it.
+  Reasons that code cannot show go under "Decisions" here.
+- Docstrings only on the public functions, because editors show them to users.
+- Operators are written as they look (`"=="`, `"not in"`), and `match` replaces chains of `if`.
 
 ## Decisions
 
@@ -30,33 +46,40 @@ not need to change.
   the place of the object.
 - **Not in scope:** middleware and route decorators (fastapi-authz and casbin-fastapi-decorator exist),
   authentication, storing policies.
-- **NOT is pushed down to the columns** when rendering, so that indexes work and each comparison
-  handles NULL itself.
+- **There is no NOT in an expression.** Each comparison has an opposite, so indexes work and each one
+  handles NULL itself. Unknown stays unknown when it is negated.
 - **Relationships become `IN (SELECT ...)`, not `EXISTS`.** Under `OR`, PostgreSQL ran `EXISTS` once per
   row, and a count took about four times as long. Joins with extra conditions fall back to `EXISTS`.
+- **`~func.coalesce(found, false())`** for `not in` on a list: `NOT IN` alone is NULL if the subquery
+  returns a NULL.
+- **Prefixes use `substr`, not `LIKE`.** `LIKE` ignores case on some databases.
+- **Types that convert values are refused.** A lower-casing type makes `'A'` and `'a'` equal in SQL only.
 - **Subqueries use `correlate(None)`**, so they still work when the caller joins the same table.
-- **Values are checked against the column type** (`_Scalar.convert`), because databases equate `'5'`
+- **Values are checked against the column type** (`_column_types.py`), because databases equate `'5'`
   with `5`, and drivers round `1.5` for an integer column.
 - `casbin` (1.x) and `pycasbin` (2.x) install the same module. The code must work with both.
 
 ## Work on it
 
+This is a uv workspace. Dependencies are in the `pyproject.toml` files, versions in `uv.lock`.
+
 ```sh
-python -m venv .venv && . .venv/bin/activate
-pip install -e . --group dev
-pytest                          # SQLite
-CASBIN_QUERY_POSTGRES_URL=postgresql+psycopg://user:password@localhost/scratch pytest
-CASBIN_QUERY_ROUNDS=1000 pytest tests/test_same_answer.py
-ruff check . && ruff format . && mypy
+uv sync --all-packages --all-extras
+uv run pytest                   # SQLite
+CASBIN_QUERY_POSTGRES_URL=postgresql+psycopg://user:password@localhost/scratch uv run pytest
+CASBIN_QUERY_ROUNDS=1000 uv run pytest python/tests/test_same_answer.py
+uv run ruff check && uv run ruff format && uv run mypy
+uv add --package casbin-query some-library
 ```
 
 The PostgreSQL tests drop and create their tables. Use an empty database.
 
-Every new condition needs an entry in `CONDITIONS` in `tests/test_same_answer.py`, which compares it
-with Casbin. Cases where SQL and Python disagree go in `tests/test_edges.py`.
+Every new condition needs an entry in `CONDITIONS` in `python/tests/test_same_answer.py`, which compares it
+with Casbin. Cases where SQL and Python disagree go in `python/tests/test_edges.py`.
 
 ## Next
 
 1. 0.1: publish on PyPI. First check Apache's trademark policy for the name.
-2. 0.2: Django ORM (a prototype took about 40 lines), and React components fed by the same expression.
+2. 0.2: Django ORM (a prototype took about 40 lines), and `typescript/` with React
+   components fed by the same expression.
 3. Later: MySQL (needs an answer for collations), `keyMatch2`, comparing two columns.
