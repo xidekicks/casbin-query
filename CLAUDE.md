@@ -65,22 +65,27 @@ A new ORM is a new folder like `sqlalchemy/`. The rest should not need to change
   with `5`, and drivers round `1.5` for an integer column.
 - **One repository for both languages**, because the server and the browser must read the same rules the
   same way, and one pull request can change and test both.
-- **Turborepo comes with the TypeScript package, not before.** Then `packages/python` gets a small
-  `package.json` with `"test": "uv run pytest"`, as in E2B's repository. Turborepo's own support for uv
-  is still experimental.
+- **mise installs the tools and runs the tasks, for every language.** No Turborepo: it pays off with many
+  packages and slow builds, and its support for uv is experimental. mise's own monorepo mode is
+  experimental too, so tasks are plain entries in the root `mise.toml`. They stay short, so that the
+  repository also works without mise.
 - `casbin` (1.x) and `pycasbin` (2.x) install the same module. The code must work with both.
 
 ## Work on it
 
-This is a uv workspace. Dependencies are in the `pyproject.toml` files, versions in `uv.lock`.
+```sh
+mise run install
+mise run check                  # lint and test, before every push
+mise run format
+mise run example
+```
+
+Python dependencies are in the `pyproject.toml` files, versions in `uv.lock`. Useful by hand:
 
 ```sh
-uv sync --all-packages --all-extras
-uv run pytest                   # SQLite
+uv add --package casbin-query some-library
 CASBIN_QUERY_POSTGRES_URL=postgresql+psycopg://user:password@localhost/scratch uv run pytest
 CASBIN_QUERY_ROUNDS=1000 uv run pytest packages/python/tests/test_same_answer.py
-uv run ruff check && uv run ruff format && uv run mypy
-uv add --package casbin-query some-library
 ```
 
 The PostgreSQL tests drop and create their tables. Use an empty database.

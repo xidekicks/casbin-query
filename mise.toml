@@ -1,0 +1,26 @@
+[tools]
+uv = "0.11"
+
+[tasks.install]
+description = "Install every package and example"
+run = "uv sync --all-packages --all-extras"
+
+[tasks.test]
+description = "Run all tests"
+run = "uv run pytest"
+
+[tasks.lint]
+description = "Check style, names and types"
+run = ["uv run ruff check", "uv run ruff format --check", "uv run mypy"]
+
+[tasks.format]
+description = "Fix style"
+run = ["uv run ruff check --fix", "uv run ruff format"]
+
+[tasks.check]
+description = "Everything that must pass before a push"
+depends = ["lint", "test"]
+
+[tasks.example]
+description = "Start the blog API"
+run = "uv run fastapi dev examples/blog-api/main.py"

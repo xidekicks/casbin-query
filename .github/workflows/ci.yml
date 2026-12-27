@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  UV_LOCKED: "1"
+
 jobs:
   test:
     name: test (${{ matrix.python }}${{ matrix.replace && ' with ' }}${{ matrix.replace }})
@@ -36,18 +39,18 @@ jobs:
       CASBIN_QUERY_ROUNDS: "150"
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
-      - run: uv sync --locked --all-packages --all-extras
+      - uses: jdx/mise-action@v5.7.1
+      - run: mise run install
       - run: uv pip install ${{ matrix.replace }}
         if: matrix.replace
-      - run: uv run --no-sync pytest
+      - run: mise run test
+        env:
+          UV_NO_SYNC: "1"
 
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
-      - run: uv sync --locked --all-packages --all-extras
-      - run: uv run --no-sync ruff check
-      - run: uv run --no-sync ruff format --check
-      - run: uv run --no-sync mypy
+      - uses: jdx/mise-action@v5.7.1
+      - run: mise run install
+      - run: mise run lint

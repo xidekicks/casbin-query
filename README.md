@@ -19,13 +19,17 @@ select(Post).where(get_filter_for_user(enforcer, user, Post, "read"))  # which p
 
 ## Develop
 
-This is a [uv](https://docs.astral.sh/uv/) workspace.
+[mise](https://mise.jdx.dev) installs the tools and runs the tasks:
 
 ```sh
-uv sync --all-packages --all-extras
-uv run pytest
-uv run ruff check && uv run ruff format --check && uv run mypy
+mise trust && mise install
+mise run install
+mise run check
+mise run example
 ```
+
+`mise tasks` lists them all. They are short [uv](https://docs.astral.sh/uv/) commands in
+[mise.toml](mise.toml), so you can also run them by hand without mise.
 
 ## License
 
