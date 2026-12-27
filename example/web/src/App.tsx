@@ -1,4 +1,5 @@
 import { AuthorizerProvider, Can, useAuthorizer } from "casbin-query/react";
+import { AuthorizerDevtools } from "casbin-query/react/devtools";
 import { useState } from "react";
 import { type Post, useBlog } from "./api";
 
@@ -36,6 +37,7 @@ export function App() {
         </header>
         {blog && <PostList posts={blog.posts} />}
       </main>
+      <AuthorizerDevtools />
     </AuthorizerProvider>
   );
 }

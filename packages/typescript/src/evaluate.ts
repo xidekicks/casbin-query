@@ -1,6 +1,7 @@
-import type { Condition, Expression } from "./expression.js";
+import { makeComparable } from "./exact.js";
+import { type Condition, type Expression, isJoined } from "./expression.js";
 
-type Answer = boolean | undefined;
+export type Answer = boolean | undefined;
 type Test = (actual: never, expected: never) => boolean;
 
 const TESTS_THAT_ACCEPT_NULL: Record<string, Test> = {
@@ -35,18 +36,12 @@ export function evaluate(expression: Expression, object: unknown): Answer {
   return evaluateCondition(expression, object);
 }
 
-function isJoined(
-  expression: Exclude<Expression, boolean>,
-): expression is ["and" | "or", ...Expression[]] {
-  return expression[0] === "and" || expression[0] === "or";
-}
-
 function pickFirst(inOrder: Answer[], answers: Answer[]): Answer {
   return inOrder.find((answer) => answers.includes(answer));
 }
 
-function evaluateCondition([operator, path, expected]: Condition, object: unknown): Answer {
-  const actual = readPath(object, path);
+export function evaluateCondition([operator, path, value]: Condition, object: unknown): Answer {
+  const [actual, expected] = makeComparable(readPath(object, path), value);
   if (actual === undefined) {
     return undefined;
   }
@@ -56,7 +51,7 @@ function evaluateCondition([operator, path, expected]: Condition, object: unknow
   return test?.(actual as never, expected as never);
 }
 
-function readPath(object: unknown, path: string): unknown {
+export function readPath(object: unknown, path: string): unknown {
   let value = object;
   for (const name of path.split(".")) {
     if (value === null || value === undefined) {

@@ -58,7 +58,28 @@ const editable = posts.filter((post) => can("update", "Post", post));
 <button disabled={cannot("update", "Post", post)}>Edit</button>
 ```
 
-Without React, use `createAuthorizer(conditions)` from `casbin-query`.
+### Why is my button missing?
+
+Add the devtools next to your app:
+
+```tsx
+import { AuthorizerDevtools } from "casbin-query/react/devtools";
+
+<AuthorizerProvider conditions={conditions}>
+  <App />
+  <AuthorizerDevtools />
+</AuthorizerProvider>
+```
+
+A small panel lists every permission the page asked for, with the reason for each answer. It points out
+mistakes, such as a field that the object does not have, or a condition that the server did not send.
+
+Only development builds contain it. In production, and with a bundler that does not tell the two apart,
+the component is empty.
+
+### Without React
+
+Use `createAuthorizer(conditions)` from `casbin-query`.
 
 ## Good to know
 
@@ -66,8 +87,10 @@ Without React, use `createAuthorizer(conditions)` from `casbin-query`.
 - With an object, the answer is about that object. Without one, `can("update", "Post")` asks whether
   there may be any post the user can update.
 - Until the conditions or the object have loaded, the answer is no.
-- Send every field that a rule reads, under the same name as in your Python model. If one is missing,
-  the answer is no.
+- Send every field that a rule reads. If one is missing, the answer is no.
+- Fields have the same names as in your Python model. If your API renames them, tell
+  `get_conditions_for_user` how, with `rename=to_camel` for example.
+- Dates and decimals are compared exactly. Send them as text, the way FastAPI and Pydantic do.
 - The browser gets the conditions of the current user only, never the whole policy.
 
 ## If you know CASL or Casbin.js

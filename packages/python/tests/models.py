@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import datetime
 import enum
 import uuid
+from decimal import Decimal
 
-from sqlalchemy import Column, Enum, ForeignKey, Table, and_
+from sqlalchemy import Column, Enum, ForeignKey, Numeric, Table, and_
 from sqlalchemy.ext.associationproxy import association_proxy
 from sqlalchemy.orm import DeclarativeBase, Mapped, foreign, mapped_column, relationship, remote
 
@@ -60,6 +62,9 @@ class Post(Base):
     locked: Mapped[bool | None]
     score: Mapped[int | None]
     ratio: Mapped[float] = mapped_column(default=0.5)
+    due: Mapped[datetime.datetime | None]
+    day: Mapped[datetime.date]
+    price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     kind: Mapped[Kind] = mapped_column(Enum(Kind), default=Kind.note)
     token: Mapped[uuid.UUID] = mapped_column(default=uuid.uuid4)
     team_id: Mapped[int | None] = mapped_column(ForeignKey("team.id"))

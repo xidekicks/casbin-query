@@ -15,7 +15,8 @@ that raises.
 One folder is one package.
 
 - `packages/python`: the PyPI package `casbin-query`.
-- `packages/typescript`: the npm package `casbin-query`. `src/evaluate.ts` mirrors `_evaluate.py`.
+- `packages/typescript`: the npm package `casbin-query`. `src/evaluate.ts` mirrors
+  `_evaluate.py`, and `src/devtools/` explains its answers.
 - `example/api`, `example/web`: the one app that shows how to use both. Extend it, do not add another.
 - `apps/`: only for things we deploy, such as a documentation site.
 
@@ -73,7 +74,12 @@ A new ORM is a new folder like `sqlalchemy/`. The rest should not need to change
   repository also works without mise.
 - **The browser gets one user's conditions, never the policy.** PyCasbin's own
   `casbin_js_get_permission_for_user` sends every rule to everyone.
-- **Values that JSON or JavaScript would change are refused**: dates, decimals, integers over 2^53.
+- **Dates and decimals are marked in the JSON** (`{"moment": ...}`, `{"decimal": ...}`), because JSON has
+  neither. The browser compares them as integers. Integers over 2^53 are refused.
+- **Field names are never guessed.** They match, or the server renames them with `rename`.
+- **Mistakes show in the devtools, not in the console.** `package.json` exports them for the
+  `development` condition only, and an empty component by default. The panel lives in a shadow root, so
+  that styles do not leak in or out.
 - `casbin` (1.x) and `pycasbin` (2.x) install the same module. The code must work with both.
 
 ## Work on it

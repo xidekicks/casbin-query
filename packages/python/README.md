@@ -99,6 +99,9 @@ object.
 get_conditions_for_user(enforcer, user, [Post, Comment], ["create", "update"])
 ```
 
+If your API renames fields, pass the function that does it, such as `rename=to_camel` from
+`pydantic.alias_generators`.
+
 Send the result to the browser, where the
 [npm package](https://github.com/xidekicks/casbin-query/tree/HEAD/packages/typescript) checks each
 object with it.

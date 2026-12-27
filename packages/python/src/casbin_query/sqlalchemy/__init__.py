@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__ = ["get_conditions_for_user", "get_filter_for_user", "validate_policy"]
 
+from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import ColumnElement, inspect
@@ -39,13 +40,18 @@ def get_filter_for_user(enforcer: Any, *request: Any) -> ColumnElement[bool]:
     return render(find_allowed_rows(enforcer, request, position, _make_row(target)), target)
 
 
-def get_conditions_for_user(enforcer: Any, *request: Any) -> dict[str, dict[str, Any]]:
+def get_conditions_for_user(
+    enforcer: Any, *request: Any, rename: Callable[[str], str] = str
+) -> dict[str, dict[str, Any]]:
     """Return what a user may do as JSON, for the npm package ``casbin-query`` in the browser.
 
     Takes the arguments of ``enforcer.enforce`` with a list of mapped classes in the place of the
     object, and a list of actions::
 
         get_conditions_for_user(enforcer, user, [Post, Comment], ["read", "update"])
+
+    If your API renames fields, pass the function that does it, such as ``rename=to_camel`` from
+    ``pydantic.alias_generators``.
 
     The result holds the conditions of this user only. Use it to show or hide buttons. The server
     still has to check every request.
@@ -61,7 +67,7 @@ def get_conditions_for_user(enforcer: Any, *request: Any) -> dict[str, dict[str,
             single = [*request]
             single[position], single[action_position] = target, action
             allowed = find_allowed_rows(enforcer, single, position, row)
-            conditions.setdefault(name, {})[action] = serialize(allowed)
+            conditions.setdefault(name, {})[action] = serialize(allowed, rename)
     return conditions
 
 

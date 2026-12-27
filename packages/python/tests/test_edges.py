@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+from decimal import Decimal
 
 import casbin
 import pytest
@@ -10,6 +11,7 @@ from casbin_query.sqlalchemy import get_filter_for_user
 from sqlalchemy import String, TypeDecorator, cast, select, type_coerce
 from sqlalchemy.orm import aliased
 
+from .conftest import NOON
 from .models import Kind, Post, Team
 from .support import ALLOW, DENY, User, enforcer, with_rule
 
@@ -36,6 +38,21 @@ def test_a_number_is_not_rounded_to_fit_the_column(session):
     assert ids(session, with_rule("r.obj.id <= 1.5"), ALICE, Post, "read") == {1}
     assert 1 not in ids(session, with_rule("r.obj.id > 1.5"), ALICE, Post, "read")
     assert ids(session, with_rule("r.obj.id == 2.0"), ALICE, Post, "read") == {2}
+
+
+def test_a_decimal_is_not_rounded_to_fit_the_column(session):
+    priced = set(session.scalars(select(Post.id).where(Post.price == Decimal("19.90"))))
+    assert priced
+    assert ids(session, with_rule("r.obj.price == 19.9"), ALICE, Post, "read") == set()
+    exact = User(price=Decimal("19.9"))
+    assert ids(session, with_rule("r.obj.price == r.sub.price"), exact, Post, "read") == priced
+
+
+def test_a_time_with_a_zone_is_not_compared_with_one_without(session):
+    user = User(now=NOON.replace(tzinfo=datetime.UTC))
+    assert ids(session, with_rule("r.obj.due == r.sub.now"), user, Post, "read") == set()
+    with pytest.raises(UnsupportedPolicyError, match="cannot be ordered"):
+        ids(session, with_rule("r.obj.due > r.sub.now"), user, Post, "read")
 
 
 def test_ids_can_be_compared_as_strings(session):

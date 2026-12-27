@@ -3,14 +3,17 @@ from __future__ import annotations
 import json
 import os
 import random
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 from casbin_query import UnsupportedPolicyError
 from casbin_query.sqlalchemy import get_conditions_for_user, get_filter_for_user
+from pydantic.alias_generators import to_camel
 from sqlalchemy import select
 
+from .conftest import NOON
 from .models import Kind, Post, Team
 from .support import User, enforcer, with_rule
 from .test_same_answer import MODELS
@@ -54,6 +57,30 @@ def test_values_become_what_an_api_sends():
     ) == {"Post": {"read": ["==", "kind", "note"]}}
 
 
+def test_dates_and_decimals_are_marked_because_json_has_neither():
+    user = User(now=NOON, today=NOON.date(), budget=Decimal("19.90"))
+    made = with_rule(
+        "r.obj.due > r.sub.now && r.obj.day == r.sub.today && r.obj.price < r.sub.budget"
+    )
+    assert get_conditions_for_user(made, user, [Post], ["read"]) == {
+        "Post": {
+            "read": [
+                "and",
+                [">", "due", {"moment": "2026-12-27T12:00:00.000500"}],
+                ["==", "day", {"moment": "2026-12-27"}],
+                ["<", "price", {"decimal": "19.90"}],
+            ]
+        }
+    }
+
+
+def test_fields_are_renamed_the_way_the_api_renames_them():
+    made = with_rule("r.obj.author_id == r.sub.id || r.obj.team.owner_id == r.sub.id")
+    assert get_conditions_for_user(made, ALICE, [Post], ["read"], rename=to_camel) == {
+        "Post": {"read": ["or", ["==", "authorId", 1], ["==", "team.ownerId", 1]]}
+    }
+
+
 def test_a_number_that_javascript_would_round_is_refused():
     with pytest.raises(UnsupportedPolicyError, match="in a browser"):
         get_conditions_for_user(with_rule(f"r.obj.id == {2**60}"), ALICE, [Post], ["read"])
@@ -79,6 +106,9 @@ def describe_post(post: Post | None, parents: int = 2) -> Any:
     columns = ["id", "path", "type", "tenant", "tenant_no", "author_id", "status", "locked"]
     return {
         **{name: getattr(post, name) for name in [*columns, "score", "ratio"]},
+        "due": post.due and post.due.isoformat(),
+        "day": post.day.isoformat(),
+        "price": None if post.price is None else str(post.price),
         "team": describe_team(post.team),
         "open_team": describe_team(post.open_team),
         "shared_ids": sorted(post.shared_ids),
@@ -91,7 +121,7 @@ def make_shared_cases(session) -> dict[str, Any]:
     cases = []
     for name, make in MODELS.items():
         rng = random.Random(f"shared {name}")
-        for _ in range(10):
+        for _ in range(20):
             made, (*subject, target, action) = make(rng)
             readable = select(Post.id).where(get_filter_for_user(made, *subject, target, action))
             conditions = get_conditions_for_user(made, *subject, [target], [action])

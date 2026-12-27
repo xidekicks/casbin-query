@@ -12,7 +12,8 @@ From the root of the repository:
 mise run example
 ```
 
-Open <http://localhost:5173> and switch between Ann, Bob and a guest. Or ask the API as Ann:
+Open <http://localhost:5173> and switch between Ann, Bob and a guest. The button in the corner explains
+why each permission was given. Or ask the API as Ann:
 
 ```sh
 curl -H 'X-User: 1' localhost:8000/posts

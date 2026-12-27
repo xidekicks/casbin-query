@@ -1,5 +1,6 @@
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 import { type Authorizer, type Conditions, createAuthorizer } from "./authorizer.js";
+import { type CreateInspector, InspectionContext } from "./inspection.js";
 
 export type { Authorizer, Conditions } from "./authorizer.js";
 
@@ -12,8 +13,18 @@ export interface AuthorizerProviderProps {
 
 /** Gives the conditions of the current user to every `<Can>` and `useAuthorizer` below it. */
 export function AuthorizerProvider({ conditions, children }: AuthorizerProviderProps): ReactNode {
-  const authorizer = useMemo(() => createAuthorizer(conditions), [conditions]);
-  return <AuthorizerContext.Provider value={authorizer}>{children}</AuthorizerContext.Provider>;
+  const [createInspector, setCreateInspector] = useState<CreateInspector>();
+  const inspector = useMemo(() => createInspector?.(conditions), [createInspector, conditions]);
+  const inspection = useMemo(() => ({ inspector, setCreateInspector }), [inspector]);
+  const authorizer = useMemo(() => {
+    const created = createAuthorizer(conditions);
+    return inspector ? inspector.observe(created) : created;
+  }, [conditions, inspector]);
+  return (
+    <InspectionContext.Provider value={inspection}>
+      <AuthorizerContext.Provider value={authorizer}>{children}</AuthorizerContext.Provider>
+    </InspectionContext.Provider>
+  );
 }
 
 /** Returns the authorizer of the current user. Until the conditions load, it allows nothing. */

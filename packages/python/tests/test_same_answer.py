@@ -2,19 +2,30 @@ from __future__ import annotations
 
 import os
 import random
+from decimal import Decimal
 
 import pytest
 from casbin_query import batch_enforce
 from casbin_query.sqlalchemy import get_filter_for_user, validate_policy
 from sqlalchemy import func, select
 
-from .conftest import PATHS
+from .conftest import NOON, PATHS
 from .models import Post
 from .support import ALLOW, BOTH, DENY, PRIORITY, User, enforcer
 
 PATH = Post.path
 ROUNDS = int(os.environ.get("CASBIN_QUERY_ROUNDS", "40"))
-ALICE = User(1, "alice", tenant="t1", age=30, tags=["draft", "x"], limit=4.5)
+ALICE = User(
+    1,
+    "alice",
+    tenant="t1",
+    age=30,
+    tags=["draft", "x"],
+    limit=4.5,
+    now=NOON,
+    today=NOON.date(),
+    budget=Decimal("19.9"),
+)
 SUBJECTS = ["alice", "editor", "member", "admin"]
 ACTIONS = ["read", "write"]
 GROUPS = [("g", "alice", "editor"), ("g", "editor", "member"), ("g", "bob", "admin")]
@@ -33,6 +44,16 @@ CONDITIONS = [
     "r.obj.score >= r.sub.limit",
     "r.obj.score == 5.5",
     "r.obj.ratio > 1",
+    "r.obj.due > r.sub.now",
+    "r.obj.due <= r.sub.now",
+    "r.obj.due == r.sub.now",
+    "r.obj.day <= r.sub.today",
+    "r.obj.day == r.sub.now",
+    "r.obj.price < 20",
+    "r.obj.price == r.sub.budget",
+    "r.obj.price == 19.9",
+    "r.obj.price > 19.895",
+    "r.obj.price <= 19.899",
     "r.obj.locked == True",
     "!r.obj.locked",
     "r.obj.team.owner_id == r.sub.id",
@@ -252,7 +273,11 @@ def test_filter_matches_enforce(session, name):
 
 def test_validate_accepts_every_working_policy():
     rng = random.Random(5)
-    rules_that_never_match = ("r.obj.author_id == '1'", "r.obj.score == 5.5")
+    rules_that_never_match = (
+        "r.obj.author_id == '1'",
+        "r.obj.score == 5.5",
+        "r.obj.price == 19.9",
+    )
     for name in MODELS.keys() - {"abac in the model"}:
         for _ in range(20):
             made, request = MODELS[name](rng)

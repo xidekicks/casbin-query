@@ -23,7 +23,12 @@
   ],
   "exports": {
     ".": "./dist/index.js",
-    "./react": "./dist/react.js"
+    "./react": "./dist/react.js",
+    "./react/devtools": {
+      "types": "./dist/devtools/index.d.ts",
+      "development": "./dist/devtools/index.js",
+      "default": "./dist/devtools/disabled.js"
+    }
   },
   "scripts": {
     "build": "rm -rf dist && tsc --project tsconfig.build.json",
@@ -31,10 +36,14 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "react": ">=18"
+    "react": ">=18",
+    "react-dom": ">=18"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "react-dom": {
       "optional": true
     }
   },

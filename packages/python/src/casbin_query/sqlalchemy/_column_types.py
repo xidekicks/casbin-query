@@ -4,7 +4,7 @@ import datetime
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from typing import Any, ClassVar
 from uuid import UUID
 
@@ -61,6 +61,17 @@ class DateType(OrderedType):
         return [] if isinstance(value, datetime.datetime) else super().find_equal_values(value)
 
 
+@dataclass(frozen=True)
+class MomentType(OrderedType):
+    has_time_zone: bool
+
+    def find_equal_values(self, value: Any) -> list[Any]:
+        is_moment = isinstance(value, datetime.datetime)
+        if is_moment and (value.utcoffset() is not None) == self.has_time_zone:
+            return [value]
+        return []
+
+
 class NumberType(OrderedType):
     def find_equal_values(self, value: Any) -> list[Any]:
         if not isinstance(value, _NUMBERS):
@@ -77,9 +88,25 @@ class IntegerType(NumberType):
         return _parse_exactly(int, text)
 
     def find_boundary(self, operator: str, value: Any) -> tuple[str, Any]:
-        if _is_between_integers(value):
-            return (">" if operator in (">", ">=") else "<="), math.floor(value)
+        if _is_finite_number(value) and value != math.floor(value):
+            return _exclude_values_up_to(math.floor(value), operator)
         return super().find_boundary(operator, value)
+
+
+@dataclass(frozen=True)
+class DecimalType(NumberType):
+    scale: int
+
+    def find_equal_values(self, value: Any) -> list[Any]:
+        return [exact for exact in super().find_equal_values(value) if exact == self._floor(exact)]
+
+    def find_boundary(self, operator: str, value: Any) -> tuple[str, Any]:
+        if _is_finite_number(value) and Decimal(value) != self._floor(Decimal(value)):
+            return _exclude_values_up_to(self._floor(Decimal(value)), operator)
+        return super().find_boundary(operator, value)
+
+    def _floor(self, value: Decimal) -> Decimal:
+        return value.quantize(Decimal(1).scaleb(-self.scale), rounding=ROUND_FLOOR)
 
 
 class BooleanType(NumberType):
@@ -104,7 +131,6 @@ _COLUMN_TYPES: dict[type, type[ColumnType]] = {
     bool: BooleanType,
     bytes: ColumnType,
     datetime.date: DateType,
-    datetime.datetime: OrderedType,
     datetime.time: OrderedType,
     datetime.timedelta: OrderedType,
     Decimal: NumberType,
@@ -123,6 +149,10 @@ def get_column_type(column: Any) -> ColumnType:
         sql_type = sql_type.impl_instance
     if isinstance(sql_type, sqltypes.Enum):
         return ChoiceType(name, object, tuple(sql_type.enum_class or sql_type.enums))
+    if isinstance(sql_type, sqltypes.DateTime) and getattr(sql_type, "precision", None) is None:
+        return MomentType(name, datetime.datetime, sql_type.timezone)
+    if isinstance(sql_type, sqltypes.Numeric) and sql_type.asdecimal and sql_type.scale is not None:
+        return DecimalType(name, Decimal, sql_type.scale)
     python_type = _get_python_type(sql_type)
     if python_type not in _COLUMN_TYPES:
         raise UnsupportedPolicyError(f"{name} has the type {sql_type!r}")
@@ -143,8 +173,12 @@ def _get_python_type(sql_type: Any) -> type | None:
         return None
 
 
-def _is_between_integers(value: Any) -> bool:
-    return isinstance(value, _NUMBERS) and math.isfinite(value) and value != math.floor(value)
+def _is_finite_number(value: Any) -> bool:
+    return isinstance(value, _NUMBERS) and math.isfinite(value)
+
+
+def _exclude_values_up_to(boundary: Any, operator: str) -> tuple[str, Any]:
+    return (">" if operator in (">", ">=") else "<="), boundary
 
 
 def _parse_exactly(parse: Callable[[str], Any], text: str) -> list[Any]:

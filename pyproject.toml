@@ -15,7 +15,10 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["packages/python/tests", "example/api"]
-filterwarnings = ["error::sqlalchemy.exc.SAWarning"]
+filterwarnings = [
+    "error::sqlalchemy.exc.SAWarning",
+    "ignore:Dialect sqlite.* does .not. support Decimal:sqlalchemy.exc.SAWarning",
+]
 
 [tool.ruff]
 line-length = 100

@@ -42,6 +42,31 @@ test("what is not known is not allowed", () => {
   expect(createAuthorizer(undefined).can("create", "Post")).toBe(false);
 });
 
+function canRead(condition: Conditions[string][string], object: object): boolean {
+  return createAuthorizer({ Post: { read: condition } }).can("read", "Post", object);
+}
+
+test("the same moment is equal in every notation, to the microsecond", () => {
+  const isNoon: Conditions[string][string] = ["==", "due", { moment: "2026-12-27T12:00:00+09:00" }];
+  expect(canRead(isNoon, { due: "2026-12-27T03:00:00Z" })).toBe(true);
+  expect(canRead(isNoon, { due: "2026-12-27T03:00:00.000000Z" })).toBe(true);
+  expect(canRead(isNoon, { due: "2026-12-27T03:00:00.000001Z" })).toBe(false);
+  expect(canRead(["<", "day", { moment: "2026-12-27" }], { day: "2026-12-26" })).toBe(true);
+});
+
+test("a decimal is equal as text and as a number, without rounding", () => {
+  const isPrice: Conditions[string][string] = ["==", "price", { decimal: "19.90" }];
+  expect(canRead(isPrice, { price: "19.9" })).toBe(true);
+  expect(canRead(isPrice, { price: 19.9 })).toBe(true);
+  expect(canRead(isPrice, { price: "19.900000000000000001" })).toBe(false);
+  expect(canRead([">", "price", { decimal: "-0.5" }], { price: "-0.25" })).toBe(true);
+});
+
+test("a value that is no date or decimal is not allowed", () => {
+  expect(canRead(["!=", "due", { moment: "2026-12-27" }], { due: "tomorrow" })).toBe(false);
+  expect(canRead(["!=", "price", { decimal: "1" }], { price: "a lot" })).toBe(false);
+});
+
 test("cannot is the opposite of can", () => {
   expect(cannot("create", "Post")).toBe(false);
   expect(cannot("update", "Post", { author_id: 2 })).toBe(true);

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import datetime
 import os
 import random
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import create_engine
@@ -10,6 +12,8 @@ from sqlalchemy.orm import Session
 from .models import Account, Base, Kind, Post, Share, Team
 
 PATHS = ["/a/1", "/a/2", "/a/b/1", "/b/1", "/b/2", "/A/1", "/a/", "/a", "doc1", "doc2", "doc3"]
+NOON = datetime.datetime(2026, 12, 27, 12, 0, 0, 500)
+MICROSECOND = datetime.timedelta(microseconds=1)
 POSTGRES = os.environ.get("CASBIN_QUERY_POSTGRES_URL")
 URLS = ["sqlite://", *([POSTGRES] if POSTGRES else [])]
 
@@ -57,6 +61,11 @@ def fill(session: Session, rng: random.Random) -> None:
             locked=rng.choice([True, False, None]),
             score=rng.choice([0, 5, 9, None]),
             ratio=rng.choice([0.5, 1.5]),
+            due=rng.choice(
+                [None, *(NOON + datetime.timedelta(microseconds=n) for n in (-1, 0, 1))]
+            ),
+            day=NOON.date() + datetime.timedelta(days=rng.randint(-1, 1)),
+            price=rng.choice([None, Decimal("19.89"), Decimal("19.90"), Decimal("20")]),
             kind=rng.choice(list(Kind)),
             team_id=rng.choice([*range(1, 7), None]),
             parent_id=rng.choice([None, *range(1, number)]),
