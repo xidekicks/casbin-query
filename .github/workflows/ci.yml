@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1" # a new PyCasbin or SQLAlchemy may change an answer
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+        extra: [""]
+        include:
+          - python: "3.11"
+            extra: "sqlalchemy==2.0.*"
+          - python: "3.13"
+            extra: "pycasbin==2.0.0"
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CASBIN_QUERY_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+      CASBIN_QUERY_ROUNDS: "150"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e . --group dev
+      - if: matrix.extra
+        run: pip install "${{ matrix.extra }}"
+      - run: pytest
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e . --group dev
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
